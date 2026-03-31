@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PesaFly — Mfumo wa Mikopo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div style="font-size:40px;" class="spin">⚙️</div>
+  <div style="font-size:14px;color:var(--t1);font-weight:600;">Inasubiri...</div>
+</div>
+
+<!-- ═══ LOGIN ═══ -->
+<div class="screen" id="s-login">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-name"><span class="pesa">Pesa</span><span class="fly">fly</span></div>
+        <div class="brand-tag">Mfumo wa Mikopo · Tanzania</div>
+      </div>
+      <div class="role-tabs">
+        <div class="role-tab on" id="rtab-sa" onclick="window._switchLoginTab('sa')">👑 Admin</div>
+        <div class="role-tab" id="rtab-st" onclick="window._switchLoginTab('st')">🏢 Staff</div>
+      </div>
+      <div id="lf-sa">
+        <div class="form-group"><label class="form-label">Barua Pepe</label><input class="form-input" type="email" id="sa_email" value="baruthdickson600@gmil.com"></div>
+        <div class="form-group"><label class="form-label">Neno la Siri</label><input class="form-input" type="password" id="sa_pass" value="baruth@500"></div>
+        <div id="sa-err" class="alert alert-err" style="display:none;"></div>
+        <button class="btn btn-sa btn-full mt-3" onclick="window._loginSA()">👑 Ingia kama Admin</button>
+      </div>
+      <div id="lf-st" style="display:none;">
+        <div class="form-group"><label class="form-label">Barua Pepe</label><input class="form-input" type="email" id="st_email"></div>
+        <div class="form-group"><label class="form-label">Neno la Siri</label><input class="form-input" type="password" id="st_pass"></div>
+        <div id="st-err" class="alert alert-err" style="display:none;"></div>
+        <button class="btn btn-primary btn-full mt-3" onclick="window._loginStaff()">🏢 Ingia kama Staff</button>
+        <div style="text-align:center;margin-top:14px;">
+          <span style="font-size:12px;color:var(--t3);">Bado hujasajiliwa? </span>
+          <span style="font-size:12px;color:var(--primary);cursor:pointer;font-weight:600;" onclick="window._showModal('m-register')">Jisajili hapa</span>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:16px;font-size:11px;color:var(--t3);">PesaFly v3.0 · Salama na Imara</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LOCK ═══ -->
+<div class="screen" id="s-lock">
+  <div class="lock-card">
+    <span class="lock-icon">🔒</span>
+    <div class="lock-title">MFUMO UMEFUNGWA</div>
+    <div class="lock-desc">
+      Akaunti ya <strong id="lock-biz-name" style="color:var(--r1);">Biashara yako</strong> imefungwa.<br>
+      Ada ya mfumo: <strong style="color:var(--primary);">TZS 13,000/mwezi</strong> haijalipwa.<br><br>
+      Wasiliana na Admin ili upate <strong style="color:var(--o1);">Tokeni ya Kufungua</strong>.
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="text-align:center;">Ingiza Tokeni (Herufi 8)</label>
+      <input class="form-input token-input" id="token-input" maxlength="8" placeholder="••••••••" oninput="this.value=this.value.toUpperCase()">
+    </div>
+    <div id="token-err" class="alert alert-err" style="display:none;"></div>
+    <button class="btn btn-primary btn-full" onclick="window._tryUnlock()">🔑 Fungua Mfumo</button>
+    <button class="btn btn-ghost btn-full" onclick="window._backToLogin()" style="margin-top:10px;">← Rudi Kuingia</button>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div class="screen" id="s-app">
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-name"><span class="pesa">Pesa</span><span class="fly">fly</span></div>
+      <div class="sidebar-brand-sub" id="sb-sub">Mfumo wa Mikopo</div>
+    </div>
+    <div class="sidebar-nav" id="sb-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="sb-avatar"></div>
+        <div><div class="user-name" id="sb-name">—</div><div class="user-role" id="sb-role">—</div></div>
+        <div class="logout-btn" onclick="window._logout()" title="Toka">⏏</div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main">
+    <div class="topbar">
+      <div><div class="topbar-title" id="page-title">Dashibodi</div><div class="topbar-subtitle" id="page-date"></div></div>
+      <div class="topbar-right">
+        <span id="role-chip"></span>
+        <div class="notif-bell" onclick="window._toggleNotif()" id="notif-bell"><span style="font-size:18px;">🔔</span><span class="notif-dot" id="notif-dot" style="display:none;"></span></div>
+        <button class="btn btn-primary btn-sm" id="top-cta" style="display:none;" onclick="window._topCTA()">+ Mpya</button>
+      </div>
+    </div>
+    <div class="notif-panel" id="notif-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div style="font-size:14px;font-weight:700;">🔔 Arifa</div>
+        <span style="cursor:pointer;color:var(--t3);" onclick="window._toggleNotif()">✕</span>
+      </div>
+      <div id="notif-list"></div>
+    </div>
+
+    <div style="flex:1;">
+
+      <!-- ══ SA: DASHIBODI ══ -->
+      <div class="page" id="p-sa-dash">
+        <div class="grid-4" id="sa-stats-grid"></div>
+        <div class="grid-2">
+          <div class="card"><div class="card-header"><div class="card-title">📋 Staff wa Hivi Karibuni</div><button class="btn btn-ghost btn-xs" onclick="window._goPage('p-sa-staff')">Angalia Wote</button></div>
+            <div class="table-wrap"><table><thead><tr><th>Jina</th><th>Hali</th><th>Siku</th><th>Hatua</th></tr></thead><tbody id="sa-staff-mini"></tbody></table></div>
+          </div>
+          <div class="card"><div class="card-header"><div class="card-title">🕐 Shughuli za Hivi Karibuni</div></div><div class="timeline" id="sa-timeline"></div></div>
+        </div>
+        <div class="grid-2" style="margin-top:16px;">
+          <div class="card"><div class="card-header"><div class="card-title">📊 Mapato ya Usajili - Miezi 6</div></div><div class="chart-wrap"><canvas id="sa-revenue-chart"></canvas></div></div>
+          <div class="card"><div class="card-header"><div class="card-title">🏢 Hali ya Platform</div></div><div id="sa-platform-health"></div></div>
+        </div>
+      </div>
+
+      <!-- ══ SA: STAFF WOTE ══ -->
+      <div class="page" id="p-sa-staff">
+        <div style="background:linear-gradient(135deg,rgba(139,92,246,.1),rgba(139,92,246,.03));border:1px solid rgba(139,92,246,.2);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div><div style="font-size:14px;font-weight:700;color:var(--p1);">🏢 Simamia Staff Wote</div><div style="font-size:12px;color:var(--t3);">Staff wanaolipa ada TZS 13,000/mwezi</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-ghost" onclick="window._filterStaff('')">Wote</button>
+            <button class="btn btn-sm btn-ghost" onclick="window._filterStaff('active')">Hai</button>
+            <button class="btn btn-sm btn-danger btn-sm" onclick="window._filterStaff('locked')">🔒 Waliofungwa</button>
+            <button class="btn btn-sm" style="background:var(--p2);color:var(--p1);border:1px solid rgba(139,92,246,.3);" onclick="window._showModal('m-add-staff')">➕ Ongeza Staff</button>
+            <button class="btn btn-sm btn-primary" onclick="window._refreshSAData()">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-green" id="sa-s-hai">0 Hai</span>
+              <span class="badge badge-red" id="sa-s-lock">0 Waliofungwa</span>
+              <span class="badge badge-amber" id="sa-s-trial">0 Trial</span>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Jina / Biashara</th><th>Barua Pepe</th><th>Mpango</th><th>Leseni</th><th>Wateja</th><th>Hali</th><th>Vitendo</th></tr></thead><tbody id="sa-staff-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ══ SA: WATEJA WOTE ══ -->
+      <div class="page" id="p-sa-allclients">
+        <div style="background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(59,130,246,.02));border:1px solid rgba(59,130,246,.2);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div><div style="font-size:14px;font-weight:700;color:var(--b1);">👥 Wateja Wote wa Platform</div><div style="font-size:12px;color:var(--t3);" id="sa-allc-sub">—</div></div>
+          <div style="display:flex;gap:8px;">
+            <input class="form-input" type="search" placeholder="Tafuta jina au simu..." id="sa-allc-search" oninput="window._saFilterClients()" style="width:200px;padding:8px 12px;">
+            <button class="btn btn-sm btn-primary" onclick="window._refreshSAData()">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap"><table><thead><tr><th>#</th><th>Jina</th><th>Simu</th><th>Biashara (Staff)</th><th>Mkopo</th><th>Amelipa</th><th>Kinachobaki</th><th>Hali</th></tr></thead><tbody id="sa-allc-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ══ SA: TOKENI ══ -->
+      <div class="page" id="p-sa-tokens">
+        <div class="alert alert-info mb-4">🔑 <strong>Kituo cha Tokeni</strong> — Zisha tokeni ya herufi 8. Ipe staff aliyefungwa.</div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title mb-4">⚡ Zalisha Tokeni Mpya</div>
+            <div class="f-group mb-3"><label class="form-label">Chagua Staff</label><select class="form-input" id="tk-staff-sel"></select></div>
+            <div class="f-group mb-3"><label class="form-label">Siku za Kufungua</label><select class="form-input" id="tk-days"><option value="1">Siku 1</option><option value="7" selected>Siku 7</option><option value="14">Siku 14</option><option value="30">Siku 30</option><option value="90">Siku 90</option></select></div>
+            <div class="f-group mb-3"><label class="form-label">Sababu</label><select class="form-input" id="tk-reason"><option>Ameahidi kulipa wiki hii</option><option>Amelipa kiasi cha deni</option><option>Muda wa neema</option><option>Makubaliano mapya</option></select></div>
+            <button class="btn btn-primary btn-full" onclick="window._generateToken()">⚡ Zalisha Tokeni Sasa</button>
+            <div id="token-result" style="display:none;" class="mt-4">
+              <div class="token-box"><div style="font-size:11px;color:var(--t3);margin-bottom:6px;letter-spacing:2px;text-transform:uppercase;">Tokeni ya Kufungua</div><div class="token-num" id="token-display">——</div><div class="token-exp" id="token-exp-info">—</div></div>
+              <div class="alert alert-warn">⚠️ <div><strong>Siri!</strong> Tuma tokeni hii kwa njia salama tu.</div></div>
+              <button class="btn btn-ghost btn-sm" onclick="window._copyToken()">📋 Nakili Tokeni</button>
+            </div>
+          </div>
+          <div class="card"><div class="card-title mb-4">📜 Historia ya Tokeni</div><div class="table-wrap"><table><thead><tr><th>Staff</th><th>Tokeni</th><th>Siku</th><th>Tarehe</th><th>Hali</th></tr></thead><tbody id="token-history-tbody"></tbody></table></div></div>
+        </div>
+      </div>
+
+      <!-- ══ SA: RIPOTI ══ -->
+      <div class="page" id="p-sa-reports">
+        <div class="grid-4" id="sa-rep-stats"></div>
+        <div class="card"><div class="card-title mb-4">📊 Ripoti ya Mapato ya Kila Mwezi</div><div class="chart-wrap" style="height:250px;"><canvas id="sa-monthly-chart"></canvas></div></div>
+      </div>
+
+      <!-- ══ SA: MIPANGILIO ══ -->
+      <div class="page" id="p-sa-settings">
+        <div style="max-width:640px;">
+          <div class="card mb-4" style="margin-bottom:16px;">
+            <div class="card-title mb-4">⚙️ Mipangilio ya Mfumo</div>
+            <div class="f-grid">
+              <div class="f-group"><label class="form-label">Jina la Mfumo</label><input class="form-input" value="PesaFly"></div>
+              <div class="f-group"><label class="form-label">Ada ya Mwezi (TZS)</label><input class="form-input" type="number" value="13000" id="set-fee"></div>
+              <div class="f-group"><label class="form-label">Siku za Trial</label><input class="form-input" type="number" value="4" id="set-trial"></div>
+              <div class="f-group"><label class="form-label">Siku za Onyo</label><input class="form-input" type="number" value="3" id="set-warn"></div>
+            </div>
+            <button class="btn btn-sa mt-4 btn-sm" onclick="alert('✅ Mipangilio imehifadhiwa!')">💾 Hifadhi</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ST: DASHIBODI ══ -->
+      <div class="page" id="p-st-dash">
+        <div class="card mb-4" id="st-leseni-band" style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div><div style="font-size:14px;font-weight:700;" id="st-leseni-title">Leseni Yako</div><div style="font-size:12px;color:var(--t3);margin-top:3px;" id="st-leseni-sub">—</div></div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div style="text-align:right;"><div style="font-size:11px;color:var(--t3);">Siku Zilizobaki</div><div class="mono" style="font-size:24px;font-weight:500;" id="st-leseni-days">—</div></div>
+              <div style="width:120px;"><div class="prog-bar"><div class="prog-fill" id="st-leseni-prog" style="width:0%;background:var(--primary);"></div></div></div>
+            </div>
+          </div>
+        </div>
+        <!-- ═══ PAYMENT CARD (SELCOM) ═══ -->
+        <div id="st-payment-card" style="margin-bottom:16px;"></div>
+        <div class="card mb-4" id="st-mtaji-card" style="margin-bottom:16px;">
+          <div class="card-header"><div class="card-title">💰 Mtaji Wangu</div><button class="btn btn-ghost btn-xs" onclick="window._showModal('m-mtaji')">✏️ Weka/Rekebisha</button></div>
+          <div class="grid-3">
+            <div class="mtaji-meter"><div class="mtaji-row"><span class="mtaji-label">Mtaji wa Awali</span></div><div class="mtaji-val c-blue" id="st-mtaji-awali">TZS 0</div></div>
+            <div class="mtaji-meter"><div class="mtaji-row"><span class="mtaji-label">Imekwenda (Mikopo)</span></div><div class="mtaji-val c-red" id="st-mtaji-toka">TZS 0</div></div>
+            <div class="mtaji-meter"><div class="mtaji-row"><span class="mtaji-label">Imeingia (Marejesho)</span></div><div class="mtaji-val c-green" id="st-mtaji-ingia">TZS 0</div></div>
+          </div>
+          <div class="prog-bar mt-3" style="height:8px;"><div class="prog-fill" id="st-mtaji-prog" style="width:100%;background:var(--primary);"></div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;"><span style="font-size:11px;color:var(--t3);">Iliyotumika</span><span style="font-size:12px;font-weight:700;" id="st-mtaji-pct">0%</span></div>
+        </div>
+        <div class="grid-4" id="st-stats-grid"></div>
+        <div class="qa-grid">
+          <div class="qa-item" onclick="window._goPage('p-st-wateja')"><div class="qa-icon">👥</div><div class="qa-label">Wateja Wote</div></div>
+          <div class="qa-item" onclick="window._showModal('m-new-loan')"><div class="qa-icon">💸</div><div class="qa-label">Mkopo Mpya</div></div>
+          <div class="qa-item" onclick="window._goPage('p-st-malipo')"><div class="qa-icon">💵</div><div class="qa-label">Rekodi Malipo</div></div>
+          <div class="qa-item" onclick="window._goPage('p-st-locked')"><div class="qa-icon">🔒</div><div class="qa-label">Waliofungwa</div></div>
+          <div class="qa-item" onclick="window._goPage('p-st-reports')"><div class="qa-icon">📈</div><div class="qa-label">Ripoti</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><div class="card-header"><div class="card-title">📈 Ukuaji wa Biashara (Miezi 6)</div></div><div class="chart-wrap"><canvas id="st-growth-chart"></canvas></div></div>
+          <div class="card"><div class="card-header"><div class="card-title">🕐 Shughuli za Hivi Karibuni</div></div><div class="timeline" id="st-timeline"></div></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: WATEJA ══ -->
+      <div class="page" id="p-st-wateja">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">👥 Wateja Wangu</div><div class="card-sub" id="st-wt-count">0 wateja</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="form-input" type="search" placeholder="Tafuta jina..." id="wt-search" oninput="window._searchClients()" style="width:180px;padding:8px 12px;">
+              <select class="form-input" style="width:auto;padding:8px;" onchange="window._filterClients(this.value)"><option value="">Wote</option><option value="active">Hai</option><option value="overdue">Chelewa</option><option value="locked">Imefungwa</option></select>
+              <button class="btn btn-primary btn-sm" onclick="window._goPage('p-st-sajili')">➕ Mteja Mpya</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>#</th><th>Jina</th><th>Simu</th><th>Mkopo</th><th>Kinachobaki</th><th>Siku</th><th>Hali</th><th>Vitendo</th></tr></thead><tbody id="st-wt-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: SAJILI MTEJA ══ -->
+      <div class="page" id="p-st-sajili">
+        <div style="max-width:700px;">
+          <div class="card">
+            <div class="card-header"><div><div class="card-title">👤 Sajili Mteja Mpya</div></div></div>
+            <div id="sajili-ok" class="alert alert-ok" style="display:none;"></div>
+            <div class="f-grid">
+              <div class="f-group"><label class="form-label">Jina la Kwanza *</label><input class="form-input" id="ns_j1" placeholder="Juma"></div>
+              <div class="f-group"><label class="form-label">Jina la Pili *</label><input class="form-input" id="ns_j2" placeholder="Hassan"></div>
+              <div class="f-group"><label class="form-label">Simu *</label><input class="form-input" type="tel" id="ns_simu" placeholder="+255 7XX XXX XXX"></div>
+              <div class="f-group"><label class="form-label">NIN/Kitambulisho</label><input class="form-input" id="ns_nin" placeholder="19XXXXXXXXXXXXXXX"></div>
+              <div class="f-group"><label class="form-label">Mkoa</label><select class="form-input" id="ns_mkoa"><option>Mbeya</option><option>Dar es Salaam</option><option>Dodoma</option><option>Tabora</option><option>Arusha</option><option>Mwanza</option><option>Iringa</option><option>Njombe</option><option>Tanga</option><option>Ruvuma</option></select></div>
+              <div class="f-group"><label class="form-label">Kazi/Shughuli</label><input class="form-input" id="ns_kazi" placeholder="Biashara ndogo..."></div>
+              <div class="f-group"><label class="form-label">Kiasi cha Mkopo (TZS) *</label><input class="form-input" type="number" id="ns_kiasi" placeholder="500000" oninput="window._calcLoan()"></div>
+              <div class="f-group"><label class="form-label">Muda wa Kulipa</label><select class="form-input" id="ns_muda" onchange="window._calcLoan()"><option value="1">Mwezi 1</option><option value="3">Miezi 3</option><option value="6" selected>Miezi 6</option><option value="12">Miezi 12</option></select></div>
+              <div class="f-group full"><label class="form-label">Madhumuni ya Mkopo</label><textarea class="form-input" id="ns_madh" placeholder="Eleza kwa undani..."></textarea></div>
+              <div class="f-group"><label class="form-label">Mdhamini (Jina)</label><input class="form-input" id="ns_mdh_j" placeholder="Jina la mdhamini"></div>
+              <div class="f-group"><label class="form-label">Mdhamini (Simu)</label><input class="form-input" id="ns_mdh_s" placeholder="+255 7XX XXX XXX"></div>
+            </div>
+            <div id="loan-calc" style="display:none;background:var(--c3);border-radius:10px;padding:14px;margin-top:12px;">
+              <div style="font-size:12px;font-weight:700;color:var(--o1);margin-bottom:10px;">📊 Hesabu ya Mkopo</div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+                <div style="text-align:center;background:var(--c2);border-radius:8px;padding:10px;"><div style="font-size:10px;color:var(--t3);">Kiasi</div><div class="mono bold" style="font-size:13px;" id="lc_k">-</div></div>
+                <div style="text-align:center;background:var(--c2);border-radius:8px;padding:10px;"><div style="font-size:10px;color:var(--t3);">Riba 15%</div><div class="mono bold c-amber" style="font-size:13px;" id="lc_r">-</div></div>
+                <div style="text-align:center;background:var(--c2);border-radius:8px;padding:10px;"><div style="font-size:10px;color:var(--t3);">Jumla</div><div class="mono bold c-green" style="font-size:13px;" id="lc_j">-</div></div>
+                <div style="text-align:center;background:var(--c2);border-radius:8px;padding:10px;"><div style="font-size:10px;color:var(--t3);">Kila Mwezi</div><div class="mono bold" style="font-size:13px;color:var(--o1);" id="lc_m">-</div></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:16px;">
+              <button class="btn btn-primary btn-sm" onclick="window._saveClient()">✅ Sajili Mteja</button>
+              <button class="btn btn-ghost btn-sm" onclick="window._clearClientForm()">🗑️ Futa</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ST: MIKOPO ══ -->
+      <div class="page" id="p-st-mikopo">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">💸 Mikopo Yote</div>
+            <div style="display:flex;gap:8px;">
+              <select class="form-input" style="width:auto;padding:7px;" onchange="window._filterLoans(this.value)"><option value="">Yote</option><option value="active">Hai</option><option value="overdue">Chelewa</option></select>
+              <button class="btn btn-primary btn-sm" onclick="window._showModal('m-new-loan')">➕ Mkopo Mpya</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>ID</th><th>Mteja</th><th>Kiasi</th><th>Jumla+Riba</th><th>Kilicholipwa</th><th>Kinachobaki</th><th>Tarehe</th><th>Hali</th><th>Hatua</th></tr></thead><tbody id="st-loan-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: MALIPO ══ -->
+      <div class="page" id="p-st-malipo">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title mb-4">💵 Rekodi Malipo ya Cash</div>
+            <div class="alert alert-info mb-3">💡 Malipo ya <strong>Pesa Taslimu</strong> peke yake</div>
+            <div class="f-group mb-3"><label class="form-label">Tafuta Mteja</label><input class="form-input" type="search" id="pay-search" placeholder="Andika jina la mteja..." oninput="window._searchPayClient()"><div id="pay-search-results" style="display:none;background:var(--c3);border-radius:8px;margin-top:4px;max-height:150px;overflow-y:auto;"></div></div>
+            <div id="pay-selected" style="display:none;background:var(--c3);border-radius:10px;padding:12px;margin-bottom:12px;"><div style="font-size:12px;font-weight:700;" id="pay-sel-name">—</div><div style="font-size:11px;color:var(--t3);margin-top:3px;" id="pay-sel-info">—</div></div>
+            <div class="f-group mb-3"><label class="form-label">Kiasi (TZS)</label><input class="form-input" type="number" id="pay-amount" placeholder="150000" oninput="window._calcPayment()"></div>
+            <div id="pay-calc" style="display:none;background:var(--c3);border-radius:8px;padding:12px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:var(--t3);">Kinachobaki sasa</span><span class="mono bold c-red" id="pc-before">-</span></div>
+              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span style="font-size:12px;color:var(--t3);">Baada ya malipo</span><span class="mono bold c-green" id="pc-after">-</span></div>
+            </div>
+            <div class="f-group mb-3"><label class="form-label">Namba ya Risiti</label><input class="form-input" id="pay-receipt" placeholder="RC-00123"></div>
+            <div id="pay-ok" class="alert alert-ok" style="display:none;"></div>
+            <button class="btn btn-primary btn-full" onclick="window._savePayment()">💵 Hifadhi Malipo</button>
+          </div>
+          <div class="card"><div class="card-title mb-4">📜 Historia ya Malipo</div><div class="table-wrap"><table><thead><tr><th>Mteja</th><th>Kiasi</th><th>Risiti</th><th>Tarehe</th></tr></thead><tbody id="pay-history-tbody"></tbody></table></div></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: ZILIZOFUNGWA ══ -->
+      <div class="page" id="p-st-locked">
+        <div class="alert alert-warn mb-4">⚠️ Wateja hawa wamechelewa kulipa zaidi ya siku 30.</div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">🔒 Akaunti Zilizofungwa</div><div class="card-sub" id="locked-count">—</div></div><button class="btn btn-danger btn-sm" onclick="window._lockAllOverdue()">🔒 Funga Zote Zilizochelewa</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Mteja</th><th>Simu</th><th>Deni</th><th>Siku Zimepita</th><th>Vitendo</th></tr></thead><tbody id="locked-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: MAOMBI YA MKOPO ══ -->
+      <div class="page" id="p-st-maombi">
+        <div style="display:flex;gap:6px;margin-bottom:22px;background:var(--c3);padding:5px;border-radius:12px;width:fit-content;border:1px solid var(--c4);">
+          <div class="ombi-tab on" id="otab-mjasiriamali" onclick="window._badiliOmbiTab('mjasiriamali')">🛒 Mkopo wa Mjasiriamali</div>
+          <div class="ombi-tab" id="otab-mfanyakazi" onclick="window._badiliOmbiTab('mfanyakazi')">🏢 Mkopo wa Mfanyakazi</div>
+        </div>
+        <div id="ombi-ok" class="alert alert-ok" style="display:none;margin-bottom:16px;"></div>
+
+        <!-- FOMU: MJASIRIAMALI -->
+        <div id="ombi-mjasiriamali" class="card" style="max-width:920px;">
+          <div style="text-align:center;padding:14px 0 18px;border-bottom:2px solid var(--c4);margin-bottom:22px;">
+            <div style="font-size:16px;font-weight:900;color:var(--t1);">FOMU YA MAOMBI YA MKOPO WA MJASIRIAMALI</div>
+            <div style="font-size:11px;color:var(--t3);margin-top:4px;">Kwa wafanyabiashara wadogo · PesaFly Microfinance</div>
+          </div>
+          <div class="fomu-kichwa green">🧾 1. Taarifa Binafsi Za Mwombaji</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Jina Kamili *</label><input class="form-input" id="mj_jina" placeholder="Jina lako kamili"></div>
+            <div class="f-group"><label class="form-label">Namba ya Kitambulisho (NIDA) *</label><input class="form-input" id="mj_nin" placeholder="Namba ya kitambulisho"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Jinsia</label><select class="form-input" id="mj_jinsia"><option value="">-- Chagua --</option><option value="ME">Mme</option><option value="KE">Mke</option></select></div>
+            <div class="f-group"><label class="form-label">Tarehe ya Kuzaliwa</label><input class="form-input" type="date" id="mj_dob"></div>
+            <div class="f-group"><label class="form-label">Namba ya Simu *</label><input class="form-input" type="tel" id="mj_simu" placeholder="+255 7XX XXX XXX"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:20px;">
+            <div class="f-group"><label class="form-label">Anwani ya Makazi</label><input class="form-input" id="mj_anwani" placeholder="Mtaa / Nyumba / Kata"></div>
+            <div class="f-group"><label class="form-label">Barua Pepe</label><input class="form-input" type="email" id="mj_email" placeholder="email@mfano.co.tz"></div>
+          </div>
+          <div class="fomu-kichwa blue">💼 2. Taarifa Za Biashara</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Jina la Biashara *</label><input class="form-input" id="mj_biz_jina" placeholder="Jina la biashara yako"></div>
+            <div class="f-group"><label class="form-label">Aina ya Biashara *</label><select class="form-input" id="mj_biz_aina"><option value="">-- Chagua --</option><option>Duka / Rejareja</option><option>Biashara ya Jumla</option><option>Kilimo / Ufugaji</option><option>Uvuvi</option><option>Gereji / Ufundi</option><option>Salon / Kinyozi</option><option>Mgahawa / Mkahawa</option><option>Usafirishaji</option><option>Ujenzi</option><option>Biashara ya Mavazi</option><option>Biashara ya Chakula</option><option>Nyingine</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Muda wa Biashara</label><input class="form-input" id="mj_biz_muda" placeholder="Mfano: Miezi 6 / Miaka 2"></div>
+            <div class="f-group"><label class="form-label">Eneo la Biashara</label><input class="form-input" id="mj_biz_mahali" placeholder="Soko / Mtaa / Jengo"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:20px;">
+            <div class="f-group"><label class="form-label">Mtaji wa Sasa (TZS)</label><input class="form-input" type="number" id="mj_mtaji_sasa" placeholder="Mtaji wa biashara yako"></div>
+          </div>
+          <div class="fomu-kichwa green">💰 3. Maombi Ya Mkopo</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Kiasi (TZS) *</label><input class="form-input" type="number" id="mj_kiasi" placeholder="0" oninput="window._calcMjasiriamali()"></div>
+            <div class="f-group"><label class="form-label">Muda (Miezi) *</label><select class="form-input" id="mj_muda" onchange="window._calcMjasiriamali()"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="6">6</option><option value="12">12</option></select></div>
+            <div class="f-group"><label class="form-label">Mpango wa Marejesho</label><select class="form-input" id="mj_njia"><option>Kila Siku</option><option>Kila Wiki</option><option selected>Kila Mwezi</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Lengo la Mkopo *</label><textarea class="form-input" id="mj_madh" style="min-height:70px;" placeholder="Utaongeza mtaji? Ununuzi wa vifaa?..."></textarea></div>
+            <div class="f-group"><label class="form-label">Riba (%)</label><input class="form-input" id="mj_riba" type="number" value="15"><div style="font-size:10px;color:var(--t3);margin-top:3px;">Inaweza kubadilishwa</div></div>
+          </div>
+          <div id="mj-calc" style="display:none;background:var(--primary-glow);border:1px solid rgba(46,204,113,.2);border-radius:10px;padding:14px;margin-bottom:16px;">
+            <div style="font-size:11px;font-weight:700;color:var(--primary-dark);margin-bottom:10px;">📊 HESABU YA MKOPO</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;">
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Kiasi</div><div class="mono bold" id="mjc_k">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Riba</div><div class="mono bold c-amber" id="mjc_r">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Jumla</div><div class="mono bold c-green" id="mjc_j">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Kila Mwezi</div><div class="mono bold c-blue" id="mjc_m">-</div></div>
+            </div>
+          </div>
+          <div class="fomu-kichwa red">🤝 4. Dhamana Na Wadhamini</div>
+          <div style="background:rgba(239,68,68,.03);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:16px;margin-bottom:14px;">
+            <div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:12px;">Dhamana ya Mkopo:</div>
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="f-group"><label class="form-label">Aina ya Mali/Dhamana 1</label><input class="form-input" id="mj_dhamana1" placeholder="Mfano: Pikipiki..."></div>
+              <div class="f-group"><label class="form-label">Thamani (TZS)</label><input class="form-input" type="number" id="mj_dhamana1_val" placeholder="0"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px;">
+              <div class="f-group"><label class="form-label">Mali/Dhamana 2 (Hiari)</label><input class="form-input" id="mj_dhamana2"></div>
+              <div class="f-group"><label class="form-label">Thamani (TZS)</label><input class="form-input" type="number" id="mj_dhamana2_val" placeholder="0"></div>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:12px;">Mdhamini (Guarantor):</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="f-group"><label class="form-label">Jina la Mdhamini *</label><input class="form-input" id="mj_mdh_j" placeholder="Jina kamili"></div>
+              <div class="f-group"><label class="form-label">Simu ya Mdhamini *</label><input class="form-input" id="mj_mdh_s" placeholder="+255 7XX XXX XXX"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="f-group"><label class="form-label">Uhusiano</label><select class="form-input" id="mj_mdh_u"><option>Ndugu</option><option>Jirani</option><option>Rafiki</option><option>Mwanachama</option><option>Mwenzake wa Kazi</option></select></div>
+              <div class="f-group"><label class="form-label">Kazi ya Mdhamini</label><input class="form-input" id="mj_mdh_kazi" placeholder="Kazi ya mdhamini"></div>
+            </div>
+          </div>
+          <div class="fomu-kichwa amber">✍️ 5. Tamko Na Makubaliano</div>
+          <div style="background:var(--c3);border:1px solid var(--c4);border-radius:10px;padding:14px;margin:10px 0;font-size:12px;color:var(--t3);line-height:1.8;">
+            <div style="font-weight:700;color:var(--t2);margin-bottom:6px;">Uthibitisho:</div>
+            Mimi mkopaji nathibitisha kuwa taarifa zote ni za kweli. Nakubali kufuata masharti yote ya mkopo huu. Akaunti yangu itafungwa kiotomatiki endapo nitachelewa kulipa.
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--primary-glow);border-radius:10px;margin-bottom:20px;border:1px solid rgba(46,204,113,.2);">
+            <input type="checkbox" id="mj_idhini" style="width:17px;height:17px;accent-color:var(--primary);cursor:pointer;">
+            <label for="mj_idhini" style="font-size:13px;font-weight:600;cursor:pointer;">Nimesoma na <strong>nakubali masharti yote</strong> ✅</label>
+          </div>
+          <div style="text-align:center;">
+            <button class="btn btn-primary" onclick="window._submitMjasiriamali()" style="padding:13px 52px;font-size:15px;font-weight:700;border-radius:12px;">📤 WASILISHA MAOMBI</button>
+            <div style="font-size:11px;color:var(--t3);margin-top:8px;">Utaarifiwa ndani ya masaa 24</div>
+          </div>
+        </div>
+
+        <!-- FOMU: MFANYAKAZI -->
+        <div id="ombi-mfanyakazi" class="card" style="max-width:920px;display:none;">
+          <div style="text-align:center;padding:14px 0 18px;border-bottom:2px solid var(--c4);margin-bottom:22px;">
+            <div style="font-size:16px;font-weight:900;color:var(--t1);">FOMU YA MAOMBI YA MKOPO WA MFANYAKAZI</div>
+            <div style="font-size:11px;color:var(--t3);margin-top:4px;">PesaFly Microfinance</div>
+          </div>
+          <div class="fomu-kichwa green">1. Taarifa Binafsi</div>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Jina Kamili *</label><input class="form-input" id="mf_jina"></div>
+            <div class="f-group"><label class="form-label">Simu *</label><input class="form-input" type="tel" id="mf_simu"></div>
+            <div class="f-group"><label class="form-label">Check Namba</label><input class="form-input" id="mf_check"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Idara</label><input class="form-input" id="mf_idara"></div>
+            <div class="f-group"><label class="form-label">Kazi</label><input class="form-input" id="mf_kazi"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Kituo cha Kazi</label><input class="form-input" id="mf_kituo"></div>
+            <div class="f-group"><label class="form-label">Kata</label><input class="form-input" id="mf_kata"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Kitambulisho cha Kazi</label><input class="form-input" id="mf_kit_kazi"></div>
+            <div class="f-group"><label class="form-label">NIN</label><input class="form-input" id="mf_nin"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Akaunti Namba</label><input class="form-input" id="mf_akaunti"></div>
+            <div class="f-group"><label class="form-label">Benki</label><select class="form-input" id="mf_benki"><option value="">--</option><option>NMB</option><option>CRDB</option><option>NBC</option><option>TPB</option><option>Azania</option><option>Exim</option><option>KCB</option><option>Equity</option><option>Absa</option><option>Stanbic</option><option>Amana</option></select></div>
+            <div class="f-group"><label class="form-label">Tawi</label><input class="form-input" id="mf_tawi"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Tarehe Kuzaliwa</label><input class="form-input" type="date" id="mf_dob"></div>
+            <div class="f-group"><label class="form-label">Jinsia</label><select class="form-input" id="mf_jinsia"><option value="">--</option><option value="ME">Mme</option><option value="KE">Mke</option></select></div>
+            <div class="f-group"><label class="form-label">Simu Mtu wa Karibu</label><input class="form-input" id="mf_karibu"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+            <div class="f-group"><label class="form-label">Mkoa</label><select class="form-input" id="mf_mkoa"><option value="">--</option><option>Tabora</option><option>Dar es Salaam</option><option>Dodoma</option><option>Mbeya</option><option>Arusha</option><option>Mwanza</option><option>Iringa</option><option>Njombe</option><option>Tanga</option><option>Morogoro</option><option>Ruvuma</option></select></div>
+            <div class="f-group"><label class="form-label">Wilaya</label><input class="form-input" id="mf_wilaya"></div>
+          </div>
+          <div class="fomu-kichwa blue">2. Taarifa Za Ajira</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Mwajiri</label><input class="form-input" id="mf_mwajiri"></div>
+            <div class="f-group"><label class="form-label">Anuani Mwajiri</label><input class="form-input" id="mf_anuani"></div>
+            <div class="f-group"><label class="form-label">Halmashauri</label><input class="form-input" id="mf_halmashauri"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+            <div class="f-group"><label class="form-label">Umri Kazini</label><input class="form-input" id="mf_umri"></div>
+            <div class="f-group"><label class="form-label">Mwaka Kustaafu</label><input class="form-input" id="mf_kustaafu"></div>
+          </div>
+          <div class="fomu-kichwa green">3. Mkopo Unaoomba</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div class="f-group"><label class="form-label">Kiasi (TZS) *</label><input class="form-input" type="number" id="mf_kiasi" oninput="window._calcMfanyakazi()"></div>
+            <div class="f-group"><label class="form-label">Miezi *</label><select class="form-input" id="mf_muda" onchange="window._calcMfanyakazi()"><option value="1">1</option><option value="3">3</option><option value="6" selected>6</option><option value="12">12</option><option value="18">18</option><option value="24">24</option></select></div>
+            <div class="f-group"><label class="form-label">Aina</label><select class="form-input" id="mf_aina"><option>Kawaida</option><option>Dharura</option><option>Elimu</option><option>Nyumba</option><option>Kilimo</option></select></div>
+            <div class="f-group"><label class="form-label">Riba (%)</label><input class="form-input" id="mf_riba" type="number" value="15"></div>
+          </div>
+          <div class="f-group" style="margin-bottom:12px;"><label class="form-label">Madhumuni *</label><textarea class="form-input" id="mf_madh" style="min-height:60px;"></textarea></div>
+          <div id="mf-calc" style="display:none;background:var(--primary-glow);border:1px solid rgba(46,204,113,.2);border-radius:10px;padding:14px;margin-bottom:16px;">
+            <div style="font-size:11px;font-weight:700;color:var(--primary-dark);margin-bottom:10px;">📊 HESABU</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;">
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Kiasi</div><div class="mono bold" id="mfc_k">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Riba</div><div class="mono bold c-amber" id="mfc_r">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Jumla</div><div class="mono bold c-green" id="mfc_j">-</div></div>
+              <div style="background:#fff;border-radius:8px;padding:10px;border:1px solid var(--c4);"><div style="font-size:10px;color:var(--t3);">Kila Mwezi</div><div class="mono bold c-blue" id="mfc_m">-</div></div>
+            </div>
+          </div>
+          <div class="fomu-kichwa red">4. Mdhamini</div>
+          <div style="background:rgba(239,68,68,.03);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:16px;margin-bottom:14px;">
+            <div style="font-size:13px;color:var(--t2);margin-bottom:14px;line-height:2.4;">
+              Mimi <input class="form-input" id="mf_mdh_j" placeholder="Jina la mdhamini" style="display:inline-block;width:200px;margin:0 5px;vertical-align:middle;"> nimekubali kumdhamini mkopaji aliyekopa <strong>TZS</strong> <input class="form-input" id="mf_mdh_kiasi" type="number" placeholder="Kiasi" style="display:inline-block;width:130px;margin:0 5px;vertical-align:middle;">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="f-group"><label class="form-label">Simu Mdhamini *</label><input class="form-input" id="mf_mdh_s"></div>
+              <div class="f-group"><label class="form-label">Uhusiano</label><select class="form-input" id="mf_mdh_u"><option>Ndugu</option><option>Mwenzake wa Kazi</option><option>Rafiki</option><option>Jirani</option></select></div>
+            </div>
+          </div>
+          <div style="background:var(--c3);border:1px solid var(--c4);border-radius:10px;padding:14px;margin:14px 0;font-size:12px;color:var(--t3);line-height:1.8;">
+            <div style="font-weight:700;color:var(--t2);margin-bottom:6px;">📋 Makubaliano:</div>
+            Kwa kuwasilisha fomu hii nakubali masharti yote ya mkopo. Akaunti itafungwa kiotomatiki baada ya kuchelewa siku 30+.
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--primary-glow);border-radius:10px;margin-bottom:20px;border:1px solid rgba(46,204,113,.2);">
+            <input type="checkbox" id="mf_idhini" style="width:17px;height:17px;accent-color:var(--primary);cursor:pointer;">
+            <label for="mf_idhini" style="font-size:13px;font-weight:600;cursor:pointer;">Nimesoma na <strong>nakubali masharti yote</strong> ✅</label>
+          </div>
+          <div style="text-align:center;">
+            <button class="btn btn-primary" onclick="window._submitMfanyakazi()" style="padding:13px 52px;font-size:15px;font-weight:700;border-radius:12px;">📤 WASILISHA MAOMBI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ST: RIPOTI ══ -->
+      <div class="page" id="p-st-reports">
+        <div class="grid-4" id="st-rep-stats"></div>
+        <div class="card" style="margin-bottom:16px;" id="rep-mtaji-card">
+          <div class="card-header"><div><div class="card-title">💰 Hali ya Mtaji</div><div class="card-sub">Pesa iliyotoka dhidi ya iliyorudi</div></div><span id="rep-mtaji-status-badge"></span></div>
+          <div id="rep-mtaji-content"></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card"><div class="card-header"><div><div class="card-title">📈 Ukuaji (Miezi 6)</div><div class="card-sub" id="rep-trend-sub">—</div></div><span id="rep-trend-badge"></span></div><div class="chart-wrap" style="height:220px;"><canvas id="st-loan-chart"></canvas></div></div>
+          <div class="card"><div class="card-header"><div class="card-title">💵 Mgawanyo</div></div><div class="chart-wrap" style="height:220px;"><canvas id="st-pie-chart"></canvas></div></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card"><div class="card-title mb-4">📋 Muhtasari</div><div id="rep-wateja-summary"></div></div>
+          <div class="card"><div class="card-title mb-4">📅 Malipo ya Karibuni</div><div class="table-wrap"><table><thead><tr><th>Mteja</th><th>Kiasi</th><th>Tarehe</th></tr></thead><tbody id="rep-malipo-tbody"></tbody></table></div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><div class="card-title mb-4">🏆 Wateja Bora</div><div id="top-clients-list"></div></div>
+          <div class="card"><div class="card-title mb-4" style="color:var(--r1);">⚠️ Wanaohitaji Hatua</div><div id="rep-wasiwasi-list"></div></div>
+        </div>
+      </div>
+
+      <!-- ══ ST: MIPANGILIO ══ -->
+      <div class="page" id="p-st-settings">
+        <div style="max-width:760px;">
+          <div class="card" style="margin-bottom:16px;">
+            <div style="display:flex;align-items:center;gap:18px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--c4);">
+              <div id="profile-avatar-big" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary-dark));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff;flex-shrink:0;">ST</div>
+              <div><div style="font-size:20px;font-weight:800;" id="profile-name-big">Staff</div><div style="font-size:13px;color:var(--t3);margin-top:3px;" id="profile-email-big">—</div></div>
+            </div>
+            <div class="card-title mb-4" style="font-size:15px;">✏️ Hariri Taarifa</div>
+            <div id="settings-ok" class="alert alert-ok" style="display:none;"></div>
+            <div id="settings-err" class="alert alert-err" style="display:none;"></div>
+            <div class="f-grid" style="margin-bottom:16px;">
+              <div class="f-group"><label class="form-label">Jina la Biashara *</label><input class="form-input" id="st-set-biz"></div>
+              <div class="f-group"><label class="form-label">Jina la Mmiliki *</label><input class="form-input" id="st-set-owner"></div>
+              <div class="f-group"><label class="form-label">Simu</label><input class="form-input" type="tel" id="st-set-phone"></div>
+              <div class="f-group"><label class="form-label">Mkoa</label><select class="form-input" id="st-set-region"><option>Mbeya</option><option>Dar es Salaam</option><option>Dodoma</option><option>Arusha</option><option>Mwanza</option><option>Tabora</option><option>Iringa</option><option>Njombe</option><option>Tanga</option><option>Ruvuma</option></select></div>
+              <div class="f-group full"><label class="form-label">Barua Pepe</label><input class="form-input" id="st-set-email" readonly style="opacity:.6;cursor:not-allowed;background:var(--c3);"></div>
+            </div>
+            <div style="background:var(--c3);border:1px solid var(--c4);border-radius:10px;padding:16px;margin-bottom:16px;">
+              <div style="font-size:13px;font-weight:700;margin-bottom:14px;">🔐 Badilisha Neno la Siri</div>
+              <div class="f-grid">
+                <div class="f-group"><label class="form-label">Neno Jipya</label><input class="form-input" type="password" id="st-set-pass" placeholder="Herufi 6+"></div>
+                <div class="f-group"><label class="form-label">Thibitisha</label><input class="form-input" type="password" id="st-set-pass2" placeholder="Rudia"></div>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="window._saveStaffSettings()" style="padding:12px 32px;">💾 Hifadhi Mabadiliko</button>
+          </div>
+          <div class="card"><div class="card-title mb-4">📋 Taarifa za Leseni</div><div id="st-leseni-info"></div><div style="margin-top:14px;padding:12px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:10px;font-size:12px;color:var(--o1);">⚠️ Wasiliana na Admin: <strong>baruthdickson600@gmil.com</strong></div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- DRAWERS -->
+<div class="drawer" id="client-drawer"><div class="drawer-close" onclick="window._closeDrawer()">✕</div><div id="drawer-content"></div></div>
+<div id="drawer-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:140;" onclick="window._closeDrawer()"></div>
+
+<!-- ═══ MODALS ═══ -->
+<div class="overlay" id="m-register">
+<div class="modal">
+  <div class="modal-title c-green">🏢 Jisajili kwa PesaFly</div>
+  <div class="modal-sub">Baada ya kusajiliwa utapata siku 4 za kujaribu bure</div>
+  <div class="f-grid">
+    <div class="f-group"><label class="form-label">Jina la Biashara *</label><input class="form-input" id="reg_biz" placeholder="Amani Finance"></div>
+    <div class="f-group"><label class="form-label">Jina la Mmiliki *</label><input class="form-input" id="reg_owner" placeholder="Jina kamili"></div>
+    <div class="f-group full"><label class="form-label">Barua Pepe *</label><input class="form-input" type="email" id="reg_email"></div>
+    <div class="f-group"><label class="form-label">Neno la Siri *</label><input class="form-input" type="password" id="reg_pass"></div>
+    <div class="f-group"><label class="form-label">Thibitisha</label><input class="form-input" type="password" id="reg_pass2"></div>
+    <div class="f-group"><label class="form-label">Simu</label><input class="form-input" type="tel" id="reg_simu"></div>
+    <div class="f-group"><label class="form-label">Mkoa</label><select class="form-input" id="reg_mkoa"><option>Mbeya</option><option>Dar es Salaam</option><option>Dodoma</option><option>Arusha</option><option>Mwanza</option><option>Tabora</option></select></div>
+  </div>
+  <div id="reg-err" class="alert alert-err" style="display:none;"></div>
+  <div id="reg-ok" class="alert alert-ok" style="display:none;"></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="window._closeModal('m-register')">Funga</button><button class="btn btn-primary" onclick="window._registerStaff()">✅ Jisajili</button></div>
+</div>
+</div>
+
+<div class="overlay" id="m-add-staff">
+<div class="modal">
+  <div class="modal-title c-purple">🏢 Ongeza Staff Mpya</div>
+  <div class="modal-sub">Staff atapewa siku 4 za kujaribu</div>
+  <div class="f-grid">
+    <div class="f-group full"><label class="form-label">Jina la Biashara *</label><input class="form-input" id="as_biz"></div>
+    <div class="f-group"><label class="form-label">Mmiliki *</label><input class="form-input" id="as_owner"></div>
+    <div class="f-group"><label class="form-label">Barua Pepe *</label><input class="form-input" type="email" id="as_email"></div>
+    <div class="f-group"><label class="form-label">Neno la Siri</label><input class="form-input" type="password" id="as_pass" placeholder="pesafly123"></div>
+    <div class="f-group"><label class="form-label">Simu</label><input class="form-input" type="tel" id="as_simu"></div>
+    <div class="f-group"><label class="form-label">Mpango</label><select class="form-input" id="as_plan"><option value="basic">Msingi — TZS 13,000/mwezi</option></select></div>
+  </div>
+  <div id="as-err" class="alert alert-err" style="display:none;"></div>
+  <div id="as-ok" class="alert alert-ok" style="display:none;"></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="window._closeModal('m-add-staff')">Funga</button><button class="btn btn-sa" onclick="window._addStaffBySA()">🏢 Ongeza</button></div>
+</div>
+</div>
+
+<div class="overlay" id="m-new-loan">
+<div class="modal">
+  <div class="modal-title c-green">💸 Toa Mkopo Mpya</div>
+  <div class="modal-sub">Jaza maelezo ya mkopo</div>
+  <div class="f-group full mb-3"><label class="form-label">Mteja *</label><select class="form-input" id="nl_client"></select></div>
+  <div class="f-grid mb-3">
+    <div class="f-group"><label class="form-label">Kiasi (TZS) *</label><input class="form-input" type="number" id="nl_kiasi" oninput="window._calcNLoan()"></div>
+    <div class="f-group"><label class="form-label">Riba (%)</label><input class="form-input" type="number" id="nl_riba" value="15" oninput="window._calcNLoan()"></div>
+    <div class="f-group"><label class="form-label">Miezi</label><select class="form-input" id="nl_muda" onchange="window._calcNLoan()"><option value="1">1</option><option value="3">3</option><option value="6" selected>6</option><option value="12">12</option></select></div>
+    <div class="f-group"><label class="form-label">Aina</label><select class="form-input" id="nl_aina"><option>Biashara</option><option>Kilimo</option><option>Elimu</option><option>Dharura</option></select></div>
+  </div>
+  <div id="nl-calc" style="display:none;background:var(--c3);border-radius:10px;padding:12px;margin-bottom:12px;">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <div><div style="font-size:10px;color:var(--t3);">Jumla</div><div class="mono bold" id="nlc_j">-</div></div>
+      <div><div style="font-size:10px;color:var(--t3);">Riba</div><div class="mono bold c-amber" id="nlc_r">-</div></div>
+      <div><div style="font-size:10px;color:var(--t3);">Kila Mwezi</div><div class="mono bold c-green" id="nlc_m">-</div></div>
+    </div>
+  </div>
+  <div id="nl-ok" class="alert alert-ok" style="display:none;"></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="window._closeModal('m-new-loan')">Funga</button><button class="btn btn-primary" onclick="window._saveLoan()">💸 Toa</button></div>
+</div>
+</div>
+
+<div class="overlay" id="m-mtaji">
+<div class="modal">
+  <div class="modal-title c-blue">💰 Weka Mtaji</div>
+  <div class="modal-sub">Ingiza jumla ya mtaji wako wote</div>
+  <div class="f-group mb-4"><label class="form-label">Mtaji (TZS) *</label><input class="form-input" type="number" id="mtaji-input" placeholder="e.g. 5000000"></div>
+  <div id="mtaji-ok" class="alert alert-ok" style="display:none;"></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="window._closeModal('m-mtaji')">Funga</button><button class="btn btn-primary" onclick="window._saveMtaji()">💾 Hifadhi</button></div>
+</div>
+</div>
+
+<div class="overlay" id="m-statement">
+<div class="modal">
+  <div class="modal-title">📄 Statement</div>
+  <div class="modal-sub" id="stmt-client-name">Mteja: —</div>
+  <div class="f-grid mb-3">
+    <div class="f-group"><label class="form-label">Tarehe ya Kwanza</label><input class="form-input" type="date" id="stmt-from"></div>
+    <div class="f-group"><label class="form-label">Tarehe ya Mwisho</label><input class="form-input" type="date" id="stmt-to"></div>
+  </div>
+  <div id="stmt-preview" style="display:none;background:var(--c3);border-radius:10px;padding:14px;margin-bottom:12px;"><div style="font-size:12px;font-weight:700;color:var(--o1);margin-bottom:10px;">Preview</div><div id="stmt-preview-content"></div></div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="window._closeModal('m-statement')">Funga</button><button class="btn btn-ghost btn-sm" onclick="window._previewStatement()">👁️ Preview</button><button class="btn btn-primary" onclick="window._downloadStatement()">⬇️ PDF</button></div>
+</div>
+</div>
+
+<!-- ═══ LOAD MODULES ═══ -->
+<script type="module" src="app.js"></script>
+
+</body>
+</html>
